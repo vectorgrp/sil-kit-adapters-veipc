@@ -3,28 +3,25 @@
 .SH NAME
 sil-kit-adapter-veipc \- Manual page for SIL Kit Adapter veIPC
 .SH SYNOPSIS
-.B sil-kit-adapter-veipc
-.RI " [<host>:<port>,[<namespace>::]<toAdapter topic name>[~<subscriber's name>]"
-.br
-.RI "                                      [,<label key>:<optional label value>"
-.br
-.RI "                                       |,<label key>=<mandatory label value>],"
-.br
-.RI "                                      [<namespace>::]<fromAdapter topic name>[~<publisher's name>]"
-.br
-.RI "                                      [,<label key>:<optional label value>"
-.br
-.RI "                                       |,<label key>=<mandatory label value>]]"
-.br
-.RI "                      [--name <participant's name{SilKitAdapterVeIpc}>]"
-.br
-.RI "                      [--configuration <path to .silkit.yaml or .json configuration file>]"
-.br
-.RI "                      [--registry-uri silkit://<host{localhost}>:<port{8501}>]"
-.br
-.RI "                      [--log <Trace|Debug|Warn|{Info}|Error|Critical|Off>]"
-.br
-.RI "                      [--endianness <big_endian|{little_endian}>]"
+.nf
+\fBsil-kit-adapter-veipc\fR
+     <host>:<port>[@<local port>],
+    [<namespace>::]<toAdapter topic name>[~<subscriber's name>]
+       [[,<label key>:<optional label value>
+        |,<label key>=<mandatory label value>
+       ]],
+    [<namespace>::]<fromAdapter topic name>[~<publisher's name>]
+       [[,<label key>:<optional label value>
+        |,<label key>=<mandatory label value>
+       ]]
+  [--name <participant's name{SilKitAdapterVeIpc}>]
+  [--configuration <path to .silkit.yaml or .json configuration file>]
+  [--registry-uri silkit://<host{localhost}>:<port{8501}>]
+  [--log <Trace|Debug|Warn|{Info}|Error|Critical|Off>]
+  [--endianness <big_endian|{little_endian}>]
+  [--version]
+  [--help]
+.fi
 .SH DESCRIPTION
 SIL Kit Adapter veIPC connects a veIPC TCP socket server
 to a SIL Kit simulation.
@@ -34,9 +31,10 @@ SIL Kit-specific CLI arguments can be overwritten by the configuration
 file passed via \fB--configuration\fR.
 .PP
 .SH OPTIONS
-.IP "<host>:<port>,<toAdapterTopic>,<fromAdapterTopic>"
+.IP "<host>:<port>[@<local port>],<toAdapterTopic>,<fromAdapterTopic>"
 Mandatory positional argument. Describes the veIPC TCP server endpoint
 and the topic names used for communication between the adapter and SIL Kit.
+Optionally, \fI@<local port>\fR after \fI<host>:<port>\fR binds the TCP socket to that source port before connecting, for servers that tell their clients apart by source port.
 .IP "--configuration <path>"
 Path to the .silkit.yaml or .json configuration file.
 .IP "--name <participant's name>"
@@ -52,6 +50,12 @@ Example:
 .PP
 .nf
 sil-kit-adapter-veipc localhost:6666,toSocket,fromSocket --endianness little_endian
+.fi
+.PP
+Two channels to one server, each from its own local port:
+.PP
+.nf
+sil-kit-adapter-veipc 127.0.0.1:6789@19000,toSocket,fromSocket 127.0.0.1:6789@19001,diagToSocket,diagFromSocket
 .fi
 .PP
 Pass \fB--version\fR to print the adapter version.

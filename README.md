@@ -99,19 +99,23 @@ Before you start the adapter there always needs to be a sil-kit-registry running
 
 The application takes the following command line arguments (defaults in curly braces if you omit the switch):
 ```
-   sil-kit-adapter-veipc [<host>:<port>,[<namespace>::]<toAdapter topic name>[~<subscriber's name>]
-                                         [,<label key>:<optional label value>
-                                         |,<label key>=<mandatory label value>],
-                                        [<namespace>::]<fromAdapter topic name>[~<publisher's name>]
-                                         [,<label key>:<optional label value>
-                                         |,<label key>=<mandatory label value>]]
-                         [--name <participant's name{SilKitAdapterVeIpc}>]
-                         [--configuration <path to .silkit.yaml or .json configuration file>]
-                         [--registry-uri silkit://<host{localhost}>:<port{8501}>]
-                         [--log <Trace|Debug|Warn|{Info}|Error|Critical|Off>]
-                         [--endianness <big_endian|{little_endian}>]
-                         [--version]
-                         [--help]
+sil-kit-adapter-veipc
+     <host>:<port>[@<local port>],
+    [<namespace>::]<toAdapter topic name>[~<subscriber's name>]
+       [[,<label key>:<optional label value>
+        |,<label key>=<mandatory label value>
+       ]],
+    [<namespace>::]<fromAdapter topic name>[~<publisher's name>]
+       [[,<label key>:<optional label value>
+        |,<label key>=<mandatory label value>
+       ]]
+  [--name <participant's name{SilKitAdapterVeIpc}>]
+  [--configuration <path to .silkit.yaml or .json configuration file>]
+  [--registry-uri silkit://<host{localhost}>:<port{8501}>]
+  [--log <Trace|Debug|Warn|{Info}|Error|Critical|Off>]
+  [--endianness <big_endian|{little_endian}>]
+  [--version]
+  [--help]
 ```
 There needs to be at least one ``<host>:<port>,<toAdapterTopic>,<fromAdapterTopic>`` argument, and each socket needs to be unique.
 
@@ -123,6 +127,16 @@ Here is an example that runs the veIPC Adapter and demonstrates the basic form o
 >     sil-kit-adapter-veipc localhost:81,toVeIpc,fromVeIpc --name SilKitAdapterVeIpc_test 
 >
 > In this example, the adapter has `SilKitAdapterVeIpc_test` as participant name, and uses the default values for SIL Kit URI connection (`silkit://localhost:8501`). `localhost` and port `81` are used to establish a socket connection to a source of bidirectional data. When the socket is emitting data, the adapter will send them to the topic named `fromVeIpc`, and when data arrive on the `toVeIpc` topic, they are sent through the socket.
+
+### Several channels to one server (local port)
+
+By default, each socket connects from a source port chosen by the operating system. Some servers, such as a MICROSAR Adaptive IPC gateway serving several channels on one TCP port, tell their clients apart by source port. For these, append `@<local port>` to the socket to bind it to that source port before connecting, e.g. `@19000`.
+
+> **Example:** two channels to one gateway listening on `127.0.0.1:6789`, configured to map source port `19000` to its data channel and `19001` to its diagnostics channel:
+>
+>     sil-kit-adapter-veipc 127.0.0.1:6789@19000,toSocket,fromSocket 127.0.0.1:6789@19001,diagToSocket,diagFromSocket
+
+Without `@<local port>`, the socket connects as before. Pick fixed ports outside the operating system's range for automatically assigned ports. Each local port can be used by one socket only. If the local port can't be bound (e.g. it is already in use), the adapter exits with an error naming it.
 
 
 ## Datagram framing and endianness 

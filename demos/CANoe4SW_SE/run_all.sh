@@ -96,5 +96,42 @@ echo "[info] Cleaning up big_endian processes"
 kill -TERM $demo_id $adapter_id &>/dev/null
 sleep 1 # wait for processes to terminate and flush logs
 
+# run the tests with gateway configuration (one server port, channels told apart by source port)
+echo "[info] Starting echo server (gateway)"
+$scriptDir/../../bin/sil-kit-demo-veipc-echo-server --port 6789 --channel 127.0.0.1:19000 --channel 127.0.0.1:19001 &> $logdir/sil-kit-demo-veipc-echo-server_gateway_$timestamp.out &
+demo_id=$!
+
+sleep 2 # wait for the echo server to start
+
+echo "[info] Starting the adapter (gateway)"
+$scriptDir/../../bin/sil-kit-adapter-veipc 127.0.0.1:6789@19000,toSocket,fromSocket 127.0.0.1:6789@19001,diagToSocket,diagFromSocket \
+  &> $logdir/sil-kit-adapter-veipc_gateway_$timestamp.out &
+adapter_id=$!
+echo "[info] Starting the auto sender on the second channel (gateway)"
+$scriptDir/../../bin/sil-kit-demo-veipc-auto-sender --publish-topic diagToSocket --subscribe-topic diagFromSocket \
+  &> $logdir/sil-kit-demo-veipc-auto-sender_gateway_$timestamp.out &
+sender_id=$!
+echo "[info] Starting run.sh test script"
+$scriptDir/run.sh
+res=$?
+# wait up to 10 s for an echo on the second channel
+for i in $(seq 1 20); do
+  grep -q "Adapter >> AutoSender" $logdir/sil-kit-demo-veipc-auto-sender_gateway_$timestamp.out && break
+  sleep 0.5
+done
+grep -q "Adapter >> AutoSender" $logdir/sil-kit-demo-veipc-auto-sender_gateway_$timestamp.out || res=1
+
+if [[ $res -eq 0 ]]; then
+  echo "[info] Tests passed (gateway)"
+else
+  echo "[info] Tests failed (gateway)"
+  exit_status=1
+fi
+
+# cleanup gateway processes
+echo "[info] Cleaning up gateway processes"
+kill -TERM $demo_id $adapter_id $sender_id &>/dev/null
+sleep 1 # wait for processes to terminate and flush logs
+
 # exit run_all.sh with same exit_status
 exit $exit_status

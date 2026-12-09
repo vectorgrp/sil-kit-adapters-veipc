@@ -156,6 +156,21 @@ $AdapterBigProcess = CreateProcessObject `
   -arguments "localhost:6666,toSocket,fromSocket --endianness big_endian" `
   -outputfilename "${PSScriptRoot}\logs\sil-kit-adapter-veipc_big_endian_${timestamp}.out"
 
+$EchoServerGatewayProcess = CreateProcessObject `
+  -command "${PSScriptRoot}\..\..\bin\sil-kit-demo-veipc-echo-server.exe" `
+  -arguments "--port 6789 --channel 127.0.0.1:19000 --channel 127.0.0.1:19001" `
+  -outputfilename "${PSScriptRoot}\logs\sil-kit-demo-veipc-echo-server_gateway_${timestamp}.out"
+
+$AdapterGatewayProcess = CreateProcessObject `
+  -command "${PSScriptRoot}\..\..\bin\sil-kit-adapter-veipc.exe" `
+  -arguments "127.0.0.1:6789@19000,toSocket,fromSocket 127.0.0.1:6789@19001,diagToSocket,diagFromSocket" `
+  -outputfilename "${PSScriptRoot}\logs\sil-kit-adapter-veipc_gateway_${timestamp}.out"
+
+$AutoSenderGatewayProcess = CreateProcessObject `
+  -command "${PSScriptRoot}\..\..\bin\sil-kit-demo-veipc-auto-sender.exe" `
+  -arguments "--publish-topic diagToSocket --subscribe-topic diagFromSocket" `
+  -outputfilename "${PSScriptRoot}\logs\sil-kit-demo-veipc-auto-sender_gateway_${timestamp}.out"
+
 # Create the log directory
 if (-not (Test-Path -Path "${PSScriptRoot}/logs")) {
     New-Item -ItemType Directory -Path "${PSScriptRoot}/logs" | Out-Null
@@ -165,7 +180,8 @@ function RunEndiannessTest {
     param(
         [Parameter(Mandatory=$true)][System.Diagnostics.Process]$EchoServer,
         [Parameter(Mandatory=$true)][System.Diagnostics.Process]$Adapter,
-        [Parameter(Mandatory=$true)][string]$Endianness
+        [Parameter(Mandatory=$true)][string]$Endianness,
+        [Parameter(Mandatory=$false)][System.Diagnostics.Process]$AutoSender
     )
     
     $result = @()
@@ -174,6 +190,7 @@ function RunEndiannessTest {
         Start-Sleep -Milliseconds 500
         try {
             StartProcess $Adapter "The adapter ($Endianness)"
+            if ($AutoSender) { StartProcess $AutoSender "The auto sender ($Endianness)" }
             Start-Sleep -Milliseconds 500
             Write-Output "[info] Starting run.ps1 test script ($Endianness)"
             $result = & "$PSScriptRoot\run.ps1" 2>&1 | Tee-Object -Variable capturedOutput
@@ -183,6 +200,7 @@ function RunEndiannessTest {
             Write-Output "[error] Test execution failed for ${Endianness}: $_"
             $result = @("[error] Test execution failed: $_")
         } finally {
+            if ($AutoSender) { StopProcess $AutoSender }
             Write-Output "[info] Stopping adapter ($Endianness)"
             StopProcess $Adapter
         }
@@ -216,6 +234,14 @@ try {
             Write-Host $_
             $scriptBigResult += $_
         }
+
+    # Run gateway tests
+    $scriptGatewayResult = @()
+    RunEndiannessTest -EchoServer $EchoServerGatewayProcess -Adapter $AdapterGatewayProcess -AutoSender $AutoSenderGatewayProcess -Endianness "gateway" |
+        ForEach-Object {
+            Write-Host $_
+            $scriptGatewayResult += $_
+        }
 } finally {
     Write-Output "[info] Stopping SIL Kit registry"
     StopProcess $RegistryProcess
@@ -227,6 +253,9 @@ if ($scriptLittleResult) {
 }
 if ($scriptBigResult) {
     Set-Content -Path "${PSScriptRoot}\logs\run_big_endian.ps1.out" -Value $scriptBigResult
+}
+if ($scriptGatewayResult) {
+    Set-Content -Path "${PSScriptRoot}\logs\run_gateway.ps1.out" -Value $scriptGatewayResult
 }
 
 # Check if both tests passed
@@ -246,9 +275,27 @@ if ($scriptBigResult) {
     Write-Output "[info] Big endian test: $(if ($bigPassed) { 'PASSED' } else { 'FAILED' })"
 }
 
-if ($littlePassed -and $bigPassed) {
-    Write-Output "[info] All tests passed (both little_endian and big_endian)"
+$gatewayPassed = $false
+if ($scriptGatewayResult) {
+    $lastGatewayLine = $scriptGatewayResult | Select-Object -Last 1
+    # the auto sender log is written asynchronously, so wait up to 5 s for the echo on the second channel
+    $gatewayEchoed = $false
+    for ($i = 0; ($i -lt 10) -and -not $gatewayEchoed; $i++) {
+        Start-Sleep -Milliseconds 500
+        $gatewayEchoed = (Test-Path $AutoSenderGatewayProcess.OutputFilename) -and
+            (Select-String -Path $AutoSenderGatewayProcess.OutputFilename -Pattern "Adapter >> AutoSender" -Quiet)
+    }
+    $gatewayPassed = ($lastGatewayLine -match "passed") -and $gatewayEchoed
+    Write-Output "[info] Gateway test: $(if ($gatewayPassed) { 'PASSED' } else { 'FAILED' })"
+}
+
+if ($littlePassed -and $bigPassed -and $gatewayPassed) {
+    Write-Output "[info] All tests passed (little_endian, big_endian and gateway)"
     exit 0
+}
+elseif ($littlePassed -and $bigPassed) {
+    Write-Output "[error] Tests failed: gateway tests failed, little_endian and big_endian tests passed"
+    exit 1
 }
 elseif ($littlePassed) {
     Write-Output "[error] Tests failed: big_endian tests failed, little_endian tests passed"

@@ -33,19 +33,23 @@ void print_help(bool userRequested = false)
 {
     // clang-format off
     std::cout << "Usage (defaults in curly braces if you omit the switch):" << std::endl
-        << "sil-kit-adapter-veipc" 
-        << help::SocketAdapterArgumentHelp("<host>:<port>", "                                     ") << '\n' 
-        << "                      [" << participantNameArg << " <participant's name{" << defaultParticipantName << "}>]\n"
-        << "                      [" << configurationArg << " <path to .silkit.yaml or .json configuration file>]\n"
-        << "                      [" << regUriArg << " silkit://<host{localhost}>:<port{8501}>]\n"
-        << "                      [" << logLevelArg << " <Trace|Debug|Warn|{Info}|Error|Critical|Off>]\n"
-        << "                      [" << endiannessArg << " <big_endian|{little_endian}>]\n"
+        << "sil-kit-adapter-veipc\n"
+        << help::SocketAdapterArgumentHelp("<host>:<port>[@<local port>]", "    ") << '\n'
+        << "  [" << participantNameArg << " <participant's name{" << defaultParticipantName << "}>]\n"
+        << "  [" << configurationArg << " <path to .silkit.yaml or .json configuration file>]\n"
+        << "  [" << regUriArg << " silkit://<host{localhost}>:<port{8501}>]\n"
+        << "  [" << logLevelArg << " <Trace|Debug|Warn|{Info}|Error|Critical|Off>]\n"
+        << "  [" << endiannessArg << " <big_endian|{little_endian}>]\n"
         << "\nThe first positional argument is mandatory and must be of the form <host>:<port>,<toAdapterTopic>,<fromAdapterTopic>.\n"
+        << "Optionally, @<local port> binds the socket to that source port before connecting.\n"
         << "SIL Kit-specific CLI arguments will be overwritten by the config file passed by "
         << configurationArg << ".\n";
 
     std::cout << "\nExample:\n"
         << "sil-kit-adapter-veipc localhost:6666,toSocket,fromSocket " << endiannessArg << " little_endian\n";
+
+    std::cout << "\nExample with two sockets to one server, told apart by their local port:\n"
+        << "sil-kit-adapter-veipc 127.0.0.1:6789@19000,toSocket,fromSocket 127.0.0.1:6789@19001,diagToSocket,diagFromSocket\n";
 
     std::cout << "\nPass "<< versionArg <<" to get the version of the Adapter.\n";
 

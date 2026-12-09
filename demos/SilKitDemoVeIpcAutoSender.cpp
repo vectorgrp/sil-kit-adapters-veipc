@@ -31,9 +31,15 @@ void PrintHelp()
               << "  [--registry-uri silkit://<host{localhost}>:<port{8501}>]\n"
               << "  [--log <Trace|Debug|Warn|{Info}|Error|Critical|Off>]\n"
               << "  [--payload-size <number of bytes>]\n"
+              << "  [--publish-topic <topic the payloads are published on{toSocket}>]\n"
+              << "  [--subscribe-topic <topic the echoes are received on{fromSocket}>]\n"
               << "\n"
               << "Example:\n"
-              << "  sil-kit-demo-veipc-auto-sender --payload-size 8\n";
+              << "  sil-kit-demo-veipc-auto-sender --payload-size 8\n"
+              << "\n"
+              << "Example for a second channel, with its own topics:\n"
+              << "  sil-kit-demo-veipc-auto-sender --name DiagAutoSender --publish-topic diagToSocket "
+                 "--subscribe-topic diagFromSocket\n";
 }
 
 std::string PrintBytes(std::vector<uint8_t> bytes, size_t offset /* used for SIL Kit deserialization header*/ = 0)
@@ -52,7 +58,7 @@ std::vector<uint8_t> GenerateRandomPayload(size_t size)
     static std::random_device rd;
     static std::mt19937 gen(rd());
     static std::uniform_int_distribution<> distrib(0, maxValue);
-    
+
     std::vector<uint8_t> payload(size);
     for (size_t i = 0; i < size; ++i)
     {
@@ -73,8 +79,8 @@ int main(int argc, char** argv)
     const std::string registryUri = getArgDefault(argc, argv, regUriArg, "silkit://localhost:8501");
     const std::string loglevel = getArgDefault(argc, argv, logLevelArg, "Info");
 
-    const std::string publishTopic = "toSocket";
-    const std::string subscribeTopic = "fromSocket";
+    const std::string publishTopic = getArgDefault(argc, argv, "--publish-topic", "toSocket");
+    const std::string subscribeTopic = getArgDefault(argc, argv, "--subscribe-topic", "fromSocket");
 
     try
     {
@@ -95,12 +101,12 @@ int main(int argc, char** argv)
         auto dataSubscriber = participant->CreateDataSubscriber(
             participantName + "_sub", subSpec,
             [&](IDataSubscriber* /*subscriber*/, const DataMessageEvent& dataMessageEvent) {
-                std::string bytesStr = PrintBytes(SilKit::Util::ToStdVector(dataMessageEvent.data), SILKIT_HEADER_SIZE);
-                logger->Info("Adapter >> AutoSender: " + bytesStr);
-            });
+            std::string bytesStr = PrintBytes(SilKit::Util::ToStdVector(dataMessageEvent.data), SILKIT_HEADER_SIZE);
+            logger->Info("Adapter >> AutoSender: " + bytesStr);
+        });
 
         // handle payload size argument
-        size_t payloadSize = 1;  // default starting size
+        size_t payloadSize = 1; // default starting size
         bool autoIncrement = true;
 
         if (findArg(argc, argv, "--payload-size", argv) != NULL)
@@ -110,11 +116,13 @@ int main(int argc, char** argv)
 
             if (payloadSize == 0 || payloadSize > std::numeric_limits<uint16_t>::max())
             {
-                logger->Error("Payload size must be between 1 and " + std::to_string(std::numeric_limits<uint16_t>::max()) + " bytes");
+                logger->Error("Payload size must be between 1 and "
+                              + std::to_string(std::numeric_limits<uint16_t>::max()) + " bytes");
                 return CodeErrorOther;
             }
             logger->Info("Payload size set to " + std::to_string(payloadSize) + " byte(s)");
-            logger->Info("Starting to send random " + std::to_string(payloadSize) + " byte(s) payload every 2 seconds...");
+            logger->Info("Starting to send random " + std::to_string(payloadSize)
+                         + " byte(s) payload every 2 seconds...");
         }
         else
         {
@@ -133,7 +141,7 @@ int main(int argc, char** argv)
 
             std::string bytesStr = PrintBytes(payload);
             logger->Info("AutoSender >> Adapter: " + bytesStr);
-            
+
             SilKit::Util::SerDes::Serializer serializer;
             serializer.Serialize(payload);
             dataPublisher->Publish(serializer.ReleaseBuffer());

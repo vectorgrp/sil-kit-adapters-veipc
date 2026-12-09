@@ -26,7 +26,7 @@ First launch the echo server, which will listen for incoming socket connections:
 [Info] Server listening on 0.0.0.0:6666
 ```
 
-> The server always binds to `0.0.0.0:6666`. This is hardcoded and cannot be changed via command line.
+> The server binds to `0.0.0.0:6666` by default. Pass `--port <port>` to listen on another port.
 
 Then, launch the adapter in a separate terminal, which connects to the registry (to connect to other participants) and to the echo server to transmit data:
 
@@ -61,7 +61,7 @@ The `sil-kit-demo-veipc-auto-sender` application is a SIL Kit participant that a
    ...
 ```
 > The --payload-size argument is optional. When omitted, the sender will automatically generate random payloads starting at 1 byte and incrementing by 1 byte every two seconds until 10 bytes, then restarting at 1 byte.
-> The topics are hardcoded to `toSocket` (publish) and `fromSocket` (subscribe).
+> The topics default to `toSocket` (publish) and `fromSocket` (subscribe). Pass `--publish-topic` and `--subscribe-topic` to use others.
 
 In the following diagram you can see the whole setup. It illustrates the data flow going through each component involved.
 ```
@@ -87,6 +87,54 @@ In the following diagram you can see the whole setup. It illustrates the data fl
     |                       |----        ------------------       |                              |
     +-----------------------+             < fromSocket <          +------------------------------+
 ```
+
+## Several Channels to One Gateway Demo
+
+The MICROSAR Adaptive IPC gateway listens on one TCP port and assigns each connection to a channel by the client's source address, optionally plus its source port. The echo server can act like it: each `--channel <IPv4 address>[:<port>]` defines a channel (ids 0, 1, ... in the given order), and a connection whose source matches no free channel is refused. In this mode the server serves all channels at once and runs until it is stopped.
+
+Launch the gateway mockup with two channels told apart by source port:
+
+```
+./bin/sil-kit-demo-veipc-echo-server --port 6789 --channel 127.0.0.1:19000 --channel 127.0.0.1:19001
+[Info] Using little_endian for header size
+[Info] Server listening on 0.0.0.0:6789
+[Info] Accepting channel 0 (127.0.0.1:19000)
+[Info] Accepting channel 1 (127.0.0.1:19001)
+```
+
+Then launch one adapter with one socket per channel, each bound to its source port with `@<local port>`:
+
+```
+./bin/sil-kit-adapter-veipc 127.0.0.1:6789@19000,toSocket,fromSocket 127.0.0.1:6789@19001,diagToSocket,diagFromSocket
+```
+
+The gateway mockup assigns both connections to their channels:
+
+```
+[Info] Client 127.0.0.1:19000 connected on channel 0 (127.0.0.1:19000)
+[Info] Client 127.0.0.1:19001 connected on channel 1 (127.0.0.1:19001)
+```
+
+Finally, launch one automatic sender per channel:
+
+```
+./bin/sil-kit-demo-veipc-auto-sender --payload-size 4
+./bin/sil-kit-demo-veipc-auto-sender --name DiagAutoSender --publish-topic diagToSocket --subscribe-topic diagFromSocket --payload-size 8
+```
+
+Each sender gets its own payloads back, and the gateway mockup logs which channel carried them:
+
+```
+[Info] [channel 0 (127.0.0.1:19000)] Reading 6 bytes: 04 00 9e 12 c7 55
+[Info] [channel 1 (127.0.0.1:19001)] Reading 10 bytes: 08 00 3b a0 5f 11 e2 07 c4 9d
+```
+
+Without `@<local port>`, the adapter's sockets connect from random source ports, and the gateway mockup refuses them:
+
+```
+[Warn] Refused connection from 127.0.0.1:41234: it matches no free channel
+```
+
 
 ## Adding CANoe (19 SP3 or newer) as a participant
 Before you can connect CANoe to the SIL Kit network you should adapt the ``RegistryUri`` in ``./demos/SilKitConfig_CANoe.silkit.yaml`` to the IP address of your system where your sil-kit-registry is running.
