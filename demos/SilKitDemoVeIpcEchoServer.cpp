@@ -34,7 +34,7 @@ const std::string channelArg = "--channel";
 // Keeps the lines of concurrently served channels apart.
 std::mutex coutMutex;
 
-/// A channel as the MICROSAR Adaptive IPC gateway configures it: the client's source address, optionally plus its
+/// A gateway channel: the client's source address, optionally plus its
 /// source port. The gateway listens on one TCP port and assigns each connection to a channel by its source.
 struct Channel
 {
@@ -164,7 +164,7 @@ void HandleClient(asio::ip::tcp::socket socket, Endianness endianness, const std
     }
 }
 
-/// Gateway mode: like the MICROSAR Adaptive IPC gateway, accept connections on one port, assign each to the
+/// Gateway mode: accept connections on one port, assign each to the
 /// channel matching its source address (and port), and refuse connections that match no free channel.
 /// Runs until the process is stopped. Per-connection errors are logged and skipped.
 void ServeChannels(asio::ip::tcp::acceptor& acceptor, const std::vector<Channel>& channels, Endianness endianness)
@@ -250,7 +250,7 @@ void PrintHelp(bool userRequested = false)
                  "                               [[" << channelArg << " <IPv4 address>[:<port>]]]\n"
                  "\n"
                  "Without " << channelArg << ", the server echoes the data of one client and stops when it disconnects.\n"
-                 "With " << channelArg << ", it acts like the MICROSAR Adaptive IPC gateway: each " << channelArg << " defines a\n"
+                 "With " << channelArg << ", it acts as a gateway: each " << channelArg << " defines a\n"
                  "channel (ids 0, 1, ... in the given order) by the client's source address and optional source port.\n"
                  "Connections whose source matches no free channel are refused. The server runs until it is stopped.\n";
     std::cout << "\n"

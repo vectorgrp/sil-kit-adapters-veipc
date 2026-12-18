@@ -34,7 +34,7 @@ Then, launch the adapter in a separate terminal, which connects to the registry 
 ./bin/sil-kit-adapter-veipc localhost:6666,toSocket,fromSocket --endianness little_endian
 [date time] [SilKitAdapterVeIpc] [info] Creating participant, ParticipantName: SilKitAdapterVeIpc, RegistryUri: silkit://localhost:8501, SilKitVersion: 5.0.7
 [date time] [SilKitAdapterVeIpc] [info] Connected to registry at 'tcp://127.0.0.1:8501' via 'tcp://127.0.0.1:47356' (local:///tmp/SilKitRegi1c2f6436cf7eedb.silkit, tcp://localhost:8501)
-[date time] [SilKitAdapterVeIpc] [info] Socket connection successfully established
+[date time] [SilKitAdapterVeIpc] [info] Socket connection successfully established to localhost:6666 from local port 47358
 Press CTRL + C to stop the process...
 ```
 
@@ -90,7 +90,7 @@ In the following diagram you can see the whole setup. It illustrates the data fl
 
 ## Several Channels to One Gateway Demo
 
-The MICROSAR Adaptive IPC gateway listens on one TCP port and assigns each connection to a channel by the client's source address, optionally plus its source port. The echo server can act like it: each `--channel <IPv4 address>[:<port>]` defines a channel (ids 0, 1, ... in the given order), and a connection whose source matches no free channel is refused. In this mode the server serves all channels at once and runs until it is stopped.
+A gateway listens on one TCP port and assigns each connection to a channel by the client's source address, optionally plus its source port. The echo server can act as one: each `--channel <IPv4 address>[:<port>]` defines a channel (ids 0, 1, ... in the given order), and a connection whose source matches no free channel is refused. In this mode the server serves all channels at once and runs until it is stopped.
 
 Launch the gateway mockup with two channels told apart by source port:
 
@@ -133,6 +133,13 @@ Without `@<local port>`, the adapter's sockets connect from random source ports,
 
 ```
 [Warn] Refused connection from 127.0.0.1:41234: it matches no free channel
+```
+
+The adapter then reports the closed connection and exits:
+
+```
+[date time] [SilKitAdapterVeIpc] [info] Socket connection successfully established to 127.0.0.1:6789 from local port 41234
+[date time] [SilKitAdapterVeIpc] [error] 127.0.0.1:6789 closed the connection from local port 41234 before sending any data. If the server tells its clients apart by source port, set the expected one with 127.0.0.1:6789@<local port>. (code=2, msg=End of file)
 ```
 
 

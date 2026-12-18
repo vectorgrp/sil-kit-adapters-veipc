@@ -148,5 +148,5 @@ int main(int argc, char** argv)
         return CodeErrorOther;
     }
 
-    return CodeSuccess;
+    return ExitCode();
 }

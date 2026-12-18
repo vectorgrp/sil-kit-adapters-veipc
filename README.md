@@ -131,7 +131,7 @@ Here is an example that runs the veIPC Adapter and demonstrates the basic form o
 
 ### Several channels to one server (local port)
 
-By default, each socket connects from a source port chosen by the operating system. Some servers, such as a MICROSAR Adaptive IPC gateway serving several channels on one TCP port, tell their clients apart by source port. For these, append `@<local port>` to the socket to bind it to that source port before connecting, e.g. `@19000`.
+By default, each socket connects from a source port chosen by the operating system. Some servers serve several channels on one TCP port and tell their clients apart by source port. For these, append `@<local port>` to the socket to bind it to that source port before connecting, e.g. `@19000`.
 
 > **Example:** two channels to one gateway listening on `127.0.0.1:6789`, configured to map source port `19000` to its data channel and `19001` to its diagnostics channel:
 >
